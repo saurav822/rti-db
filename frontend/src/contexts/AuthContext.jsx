@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { supabase, signInWithGoogle, signOut } from "../lib/supabase.js";
+import { identifyUser, resetAnalytics } from "../lib/analytics.js";
 import { adminMe } from "../lib/api.js";
 
 const AuthContext = createContext(null);
@@ -27,12 +28,15 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setUser(data.session?.user || null);
+      if (data.session?.user) identifyUser(data.session.user.id);
       setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, sess) => {
       setSession(sess);
       setUser(sess?.user || null);
+      if (sess?.user) identifyUser(sess.user.id);
+      else if (_event === "SIGNED_OUT") resetAnalytics();
     });
 
     return () => subscription.unsubscribe();

@@ -10,6 +10,7 @@ import { supabase } from "../lib/supabase.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 
 const PROCESSING_STEPS = [
   {
@@ -175,6 +176,7 @@ export default function Upload() {
       }, token);
 
       if (result.entry) {
+        track("upload_completed", { anonymous: !!isAnonymous });
         setSubmittedEntry(result.entry);
         setDuplicates(result.potential_duplicates || []);
         setStep(4);

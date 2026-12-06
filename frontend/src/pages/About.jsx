@@ -168,6 +168,11 @@ export default function About() {
             </div>
           </div>
         </div>
+        <p className="mt-8 text-xs leading-relaxed" style={{ color: "var(--ink-4)" }}>
+          {lang === "hi"
+            ? "हम साइट के उपयोग को समझने के लिए गुमनाम उपयोग-विश्लेषण (PostHog) का इस्तेमाल करते हैं। आपके द्वारा टाइप की गई जानकारी (नाम, फ़ोन, ईमेल, पता, RTI का पाठ) इसमें दर्ज नहीं की जाती।"
+            : "We use anonymous usage analytics (PostHog) to understand how the site is used. Anything you type — name, phone, email, address or RTI text — is not recorded by analytics."}
+        </p>
       </section>
     </div>
   );

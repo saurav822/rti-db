@@ -12,6 +12,7 @@ import { getAnonymousUserId, freshToken } from "../lib/supabase.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT, displayState } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 
 function CheckIcon() {
   return (
@@ -215,6 +216,7 @@ export default function RTIDetail() {
     try {
       const result = await toggleHelpful(id, userId);
       setHelped(result.helped);
+      if (result.helped) track("rti_helpful");
       setHelpfulCount((c) => (result.helped ? c + 1 : c - 1));
     } catch (err) { console.error(err); }
   }

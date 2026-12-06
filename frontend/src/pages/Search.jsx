@@ -5,6 +5,7 @@ import HindiText from "../components/HindiText.jsx";
 import { searchRTIs } from "../lib/api.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -69,6 +70,7 @@ export default function Search() {
 
   function handleSearchSubmit(e) {
     e.preventDefault();
+    track("search", { mode: localMode, source: "search_page", query_length: (localQ || "").length });
     const params = new URLSearchParams(searchParams);
     params.set("q", localQ);
     params.set("mode", localMode);

@@ -5,6 +5,7 @@ import TagPill from "../components/TagPill.jsx";
 import { checkDuplicate } from "../lib/api.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT, displayState } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 
 const MIN_CHARS = 30;
@@ -281,6 +282,7 @@ export default function DuplicateChecker() {
                 href={b.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => track("extension_install_click", { browser: b.href.includes("chromewebstore") ? "chrome" : "firefox" })}
                 className="btn-primary text-sm px-4 py-2 mt-auto text-center hindi-text"
               >
                 {b.cta}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { buildPortalPayload } from "../lib/portalPayload.js";
 import {
@@ -289,6 +290,7 @@ export default function DraftRTI() {
   }, []);
 
   async function startClarifying(query) {
+    track("draft_started", { lang: lang === "hi" ? "hi" : "en" });
     setDraftPhase("loading_questions");
     setDraftError("");
     try {
@@ -320,6 +322,10 @@ export default function DraftRTI() {
         setDraftPhase("asking");
         return;
       }
+      track("draft_generated", {
+        lang: draftLang,
+        state_type: (result.detected_state === "Central Government" || !result.detected_state) ? "central" : "state",
+      });
       setDraft(result);
       setAuthority(result.authority || null);
       setEditedSubject(result.subject || "");
@@ -344,6 +350,7 @@ export default function DraftRTI() {
 
   function handleApproveDraft() {
     if (!applicantDetailsComplete) return;
+    track("draft_approved", { lang: draftLang });
     setEditedApplicant(buildApplicantBlock(draft?.applicant_block || "", applicant));
     setDraftPhase("final");
     handleSaveDraft(false);
@@ -378,6 +385,7 @@ export default function DraftRTI() {
         authority_label: authority?.authority_label || null,
       });
       if (result?.id) {
+        track("draft_saved", { lang: draftLang });
         setSavedDraftId(result.id);
         // Replace ?q= with ?id= so a page reload (e.g. after autofetch) loads
         // the saved draft instead of restarting the clarifying-questions flow.
@@ -1217,6 +1225,7 @@ export default function DraftRTI() {
                           body: editedInfoSought,
                           applicant,
                         });
+                        track("portal_opened", { type: "extension" });
                         await copyText(JSON.stringify(payload));
                         window.open(portalUrl, "_blank", "noopener,noreferrer");
                       }}
@@ -1308,6 +1317,7 @@ export default function DraftRTI() {
                       href={portalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => track("portal_opened", { type: "manual" })}
                       className="flex items-center justify-center gap-2 rounded-[var(--r-md)] px-4 py-3.5 font-semibold text-sm transition-all"
                       style={{ background: "var(--glass)", border: "1px solid var(--rule-strong)", color: "var(--ink-2)" }}
                     >

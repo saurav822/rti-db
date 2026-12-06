@@ -7,6 +7,7 @@ import DarkCTA from "../components/DarkCTA.jsx";
 import { getStats, listEntries } from "../lib/api.js";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 
 const SAMPLE_QUERIES = {
   keyword: {
@@ -49,6 +50,7 @@ export default function Home() {
   }, []);
 
   function handleSearch(q, mode) {
+    track("search", { mode, source: "home", query_length: (q || "").length });
     navigate(`/search?q=${encodeURIComponent(q)}&mode=${mode}`);
   }
 

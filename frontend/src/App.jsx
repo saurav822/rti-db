@@ -1,5 +1,5 @@
-import React from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import React, { useEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Layout from "./components/Layout.jsx";
 import Home from "./pages/Home.jsx";
 import Upload from "./pages/Upload.jsx";
@@ -18,12 +18,23 @@ import AdminUploads from "./pages/AdminUploads.jsx";
 import AdminImport from "./pages/AdminImport.jsx";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import { LanguageProvider } from "./contexts/LanguageContext.jsx";
+import { trackPageview } from "./lib/analytics.js";
+
+// SPA page views — skips admin pages so internal use does not pollute data.
+function PageViewTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!pathname.startsWith("/admin")) trackPageview(pathname);
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   return (
     <AuthProvider>
       <LanguageProvider>
         <BrowserRouter>
+          <PageViewTracker />
           <Routes>
             <Route path="/" element={<Layout />}>
               <Route index element={<Home />} />
