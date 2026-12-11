@@ -112,7 +112,7 @@ router.post(
 // POST /api/entries/submit
 // Finalize an RTI entry after user review:
 //   - Accepts confirmed fields as JSON body + file_key (already in Storage)
-//   - If keep_pdf=false: deletes the file from Storage
+//   - If keep_pdf=false: PDF is kept privately for admins only (admin_pdf_url)
 //   - Generates embedding, checks duplicates, inserts to rti_entries
 //   - Auto-upserts department into departments table
 // ---------------------------------------------------------------------------
@@ -135,8 +135,9 @@ router.post("/entries/submit", async (req, res) => {
       return res.status(400).json({ error: "file_key is required" });
     }
 
-    // 1. Determine final file URL (or null if user chose not to keep PDF)
+    // 1. Determine final file URL (null if the PDF is not shown publicly)
     let fileUrl = null;
+    let adminPdfUrl = null;
     if (keep_pdf) {
       const finalKey = file_key.replace(/^temp\//, "uploads/");
       // Move file: copy then delete original
@@ -152,8 +153,20 @@ router.post("/entries/submit", async (req, res) => {
         fileUrl = supabase.storage.from("rti-documents").getPublicUrl(file_key).data.publicUrl;
       }
     } else {
-      // Delete from Storage — user chose not to keep PDF
-      await supabase.storage.from("rti-documents").remove([file_key]);
+      // User chose "Don't show the PDF publicly": keep the file privately for
+      // admins only. It goes to admin_pdf_url (never file_url) and is stripped
+      // from public API responses, so it is not shown on the RTI page.
+      const privateKey = file_key.replace(/^temp\//, "private-uploads/");
+      const { error: moveErr } = await supabase.storage
+        .from("rti-documents")
+        .copy(file_key, privateKey);
+      if (!moveErr) {
+        await supabase.storage.from("rti-documents").remove([file_key]);
+        adminPdfUrl = supabase.storage.from("rti-documents").getPublicUrl(privateKey).data.publicUrl;
+      } else {
+        console.warn("Private PDF copy failed:", moveErr.message);
+        await supabase.storage.from("rti-documents").remove([file_key]);
+      }
     }
 
     // 2. Generate embedding from confirmed fields
@@ -190,6 +203,7 @@ router.post("/entries/submit", async (req, res) => {
         language: language || "hindi",
         extracted_text: extracted_text || null,
         file_url: fileUrl,
+        admin_pdf_url: adminPdfUrl,
         file_type: "pdf",
         is_anonymous: Boolean(is_anonymous),
         filer_name: Boolean(is_anonymous) ? null : (filer_name || null),

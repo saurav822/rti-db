@@ -413,6 +413,8 @@ router.delete("/entries/:id", async (req, res) => {
 // Query params: limit (default 100, max 200), offset (default 0), source
 // (optional — "json_import" to filter to the import flow only).
 // ---------------------------------------------------------------------------
+const uploaderEmailCache = new Map();
+
 router.get("/entries", async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 200);
@@ -421,7 +423,7 @@ router.get("/entries", async (req, res) => {
     let query = supabase
       .from("rti_entries")
       .select(
-        "id, original_filename, title, created_at, department, state, questions, response_summary, file_url, admin_pdf_url, is_admin_upload, is_json_import",
+        "id, original_filename, title, created_at, department, state, questions, response_summary, file_url, admin_pdf_url, is_admin_upload, is_json_import, uploaded_by",
         { count: "exact" }
       )
       .order("created_at", { ascending: false })
@@ -446,8 +448,28 @@ router.get("/entries", async (req, res) => {
     } catch (err) {
       console.warn("admin_duplicate_filenames RPC failed:", err.message);
     }
-    const entries = (data || []).map((e) => ({
+    // Resolve uploader emails (few distinct accounts, cached across requests).
+    const emailById = new Map();
+    for (const uid of new Set((data || []).map((e) => e.uploaded_by).filter(Boolean))) {
+      if (!uploaderEmailCache.has(uid)) {
+        try {
+          const { data: u } = await supabase.auth.admin.getUserById(uid);
+          uploaderEmailCache.set(uid, u?.user?.email || null);
+        } catch (err) {
+          console.warn("getUserById failed:", err.message);
+          uploaderEmailCache.set(uid, null);
+        }
+      }
+      emailById.set(uid, uploaderEmailCache.get(uid));
+    }
+
+    const entries = (data || []).map(({ uploaded_by, ...e }) => ({
       ...e,
+      // "Admin" for anything uploaded via the admin bulk/import tools,
+      // otherwise the email of the account that uploaded it.
+      uploaded_by_label: e.is_admin_upload
+        ? "Admin"
+        : (uploaded_by && emailById.get(uploaded_by)) || "—",
       is_duplicate_filename: !!e.original_filename && dupSet.has(e.original_filename),
     }));
 

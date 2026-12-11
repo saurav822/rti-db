@@ -72,7 +72,9 @@ router.get("/entries/:id", async (req, res) => {
       .eq("id", id)
       .then(() => {});
 
-    return res.json({ entry, responses: responses || [] });
+    // Admin-only PDF link must never be exposed publicly.
+    const { admin_pdf_url: _adminPdf, ...publicEntry } = entry;
+    return res.json({ entry: publicEntry, responses: responses || [] });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

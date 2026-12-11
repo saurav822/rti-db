@@ -3,6 +3,7 @@ import { Outlet, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import BookSession from "./BookSession.jsx";
 
 const navLinks = [
   { to: "/", key: "nav_home", end: true },
@@ -122,6 +123,9 @@ export default function Layout() {
                 </svg>
                 {t("nav_upload")}
               </NavLink>
+
+              {/* Book a session (Google Calendar booking pages) */}
+              <BookSession t={t} />
 
               {/* User menu / Login */}
               {user ? (
@@ -268,19 +272,19 @@ export default function Layout() {
 
         {/* Mobile: File RTI + Upload RTI row, below the top bar */}
         <div
-          className="sm:hidden flex items-center gap-2 px-4 py-2"
+          className="sm:hidden flex items-center gap-1.5 px-3 py-2"
           style={{ borderTop: "1px solid var(--rule)" }}
         >
           <NavLink
             to="/file-rti"
-            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[var(--r-sm)] text-xs font-semibold"
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[var(--r-sm)] text-xs font-semibold whitespace-nowrap"
             style={{ background: "var(--accent)", color: "#fff" }}
           >
             {t("nav_duplicate_check")}
           </NavLink>
           <NavLink
             to="/upload"
-            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[var(--r-sm)] text-xs font-semibold transition-all"
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-[var(--r-sm)] text-xs font-semibold whitespace-nowrap transition-all"
             style={{ background: "transparent", border: "1px solid var(--rule-strong)", color: "var(--ink-2)" }}
           >
             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -288,6 +292,7 @@ export default function Layout() {
             </svg>
             {t("nav_upload")}
           </NavLink>
+          <BookSession t={t} compact />
         </div>
 
         {/* Mobile nav dropdown */}
@@ -340,7 +345,7 @@ export default function Layout() {
           <div className="flex items-center gap-2">
             <img src="/logo.png" alt="RTIgram" className="w-5 h-5 rounded" style={{ objectFit: "contain" }} />
             <span className="mono-text text-[var(--ink-4)] uppercase" style={{ fontSize: 10, letterSpacing: "0.05em" }}>
-              RTIgram · Open data for every Indian citizen
+              RTIgram
             </span>
           </div>
           <div className="flex items-center gap-4 text-xs" style={{ color: "var(--ink-4)" }}>

@@ -155,16 +155,6 @@ export default function Home() {
 
         <div className="max-w-2xl mx-auto px-6 py-16 sm:py-20 text-center relative flex flex-col items-center gap-6">
 
-          {/* Eyebrow */}
-          <div
-            className="flex items-center justify-center gap-2.5"
-            style={{ fontFamily: "DM Mono, monospace", fontSize: 10, color: "var(--accent)", letterSpacing: "2px", textTransform: "uppercase" }}
-          >
-            <span style={{ display: "block", width: 20, height: 1, background: "var(--accent)" }} />
-            {lang === "hi" ? "भारत का ओपन RTI डेटाबेस" : "India's Open RTI Knowledge Base"}
-            <span style={{ display: "block", width: 20, height: 1, background: "var(--accent)" }} />
-          </div>
-
           {/* H1 */}
           <div>
             <h1

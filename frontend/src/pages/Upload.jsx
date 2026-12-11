@@ -431,9 +431,9 @@ export default function Upload() {
               type="button"
               onClick={() => setKeepPdf((k) => !k)}
               className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0"
-              style={{ background: keepPdf ? "var(--accent)" : "var(--rule-strong)" }}
+              style={{ background: !keepPdf ? "var(--accent)" : "var(--rule-strong)" }}
             >
-              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${keepPdf ? "translate-x-6" : "translate-x-1"}`} />
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${!keepPdf ? "translate-x-6" : "translate-x-1"}`} />
             </button>
           </div>
 

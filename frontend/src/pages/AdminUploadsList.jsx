@@ -123,8 +123,21 @@ export default function AdminUploadsList({ backTo, backLabel }) {
   async function downloadExcel() {
     setExporting(true);
     try {
+      // Fetch the full dataset (not just the rows loaded on screen), 200 per request.
+      const t = await freshToken();
+      const all = [];
+      let offset = 0;
+      for (;;) {
+        const { entries: batch, total: tot } = await adminListEntries(t, { limit: 200, offset });
+        all.push(...batch);
+        offset += batch.length;
+        if (batch.length === 0 || offset >= tot) break;
+      }
+
       const { utils, writeFile } = await import("xlsx");
-      const rows = entries.map((e) => ({
+      const rows = all.map((e, i) => ({
+        "S.No": i + 1,
+        "Uploaded By": e.uploaded_by_label || "—",
         ID: e.original_filename || "—",
         "Upload Date": e.created_at ? new Date(e.created_at).toLocaleString("en-IN") : "—",
         Department: e.department || "—",
@@ -140,6 +153,8 @@ export default function AdminUploadsList({ backTo, backLabel }) {
       const wb = utils.book_new();
       utils.book_append_sheet(wb, ws, "RTI Uploads");
       writeFile(wb, `rti-uploads-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (err) {
+      alert(`Export failed: ${err.message}`);
     } finally {
       setExporting(false);
     }
@@ -196,7 +211,7 @@ export default function AdminUploadsList({ backTo, backLabel }) {
             className="px-4 py-2 text-sm font-medium shadow-sm"
             style={{ background: "var(--ink)", color: "white", borderRadius: "var(--r-md)", opacity: exporting ? 0.6 : 1 }}
           >
-            {exporting ? "Exporting…" : "Download Excel"}
+            {exporting ? "Exporting all…" : "Download Excel"}
           </button>
         </div>
       </div>
@@ -213,6 +228,8 @@ export default function AdminUploadsList({ backTo, backLabel }) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-[var(--ink-3)]" style={{ borderBottom: "1px solid var(--rule)" }}>
+                  <th className="py-3 px-4">S.No</th>
+                  <th className="py-3 px-4">Uploaded By</th>
                   <th className="py-3 px-4">ID</th>
                   <th className="py-3 px-4">Upload Date</th>
                   <th className="py-3 px-4">Department</th>
@@ -226,10 +243,14 @@ export default function AdminUploadsList({ backTo, backLabel }) {
                 </tr>
               </thead>
               <tbody>
-                {entries.map((e) => {
+                {entries.map((e, idx) => {
                   const url = pdfUrl(e);
                   return (
                     <tr key={e.id} style={{ borderTop: "1px solid var(--rule)" }}>
+                      <td className="py-3 px-4 text-[var(--ink-3)] whitespace-nowrap">{idx + 1}</td>
+                      <td className="py-3 px-4 text-[var(--ink-3)]" style={{ maxWidth: 200, wordBreak: "break-word" }}>
+                        {e.uploaded_by_label || "—"}
+                      </td>
                       <td className="py-3 px-4 text-[var(--ink)]" style={{ maxWidth: 220, wordBreak: "break-word" }}>
                         {e.original_filename || "—"}
                         {e.is_duplicate_filename && (
