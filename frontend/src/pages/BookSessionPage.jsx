@@ -1,6 +1,7 @@
 import React from "react";
 import { useLanguage } from "../contexts/LanguageContext.jsx";
 import { useT } from "../lib/i18n.js";
+import { track } from "../lib/analytics.js";
 
 const POINTS = ["book_point_1", "book_point_2", "book_point_3", "book_point_4"];
 const BOOKING_URL = (import.meta.env.VITE_BOOKING_URL || "").trim();
@@ -36,6 +37,7 @@ export default function BookSessionPage() {
               href={BOOKING_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => track("book_session_click", { lang })}
               className="inline-flex items-center gap-2 px-8 py-3 text-base font-semibold rounded-[var(--r-sm)] hindi-text"
               style={{ background: "var(--accent)", color: "#fff" }}
             >
