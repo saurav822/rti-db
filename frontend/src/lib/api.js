@@ -197,6 +197,15 @@ export async function generateRTIDraftAPI(query, clarifications, language) {
   return handleResponse(res);
 }
 
+export async function editRTIBodyAPI(body, instruction, language) {
+  const res = await fetch(`${BASE}/file-rti/edit-body`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body, instruction, language }),
+  });
+  return handleResponse(res);
+}
+
 // ---------------------------------------------------------------------------
 // File RTI — Save draft
 // ---------------------------------------------------------------------------

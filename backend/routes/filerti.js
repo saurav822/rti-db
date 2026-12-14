@@ -8,9 +8,11 @@ import supabase from "../lib/supabase.js";
 import {
   generateClarifyingQuestions,
   generateRTIDraft,
+  editRTIBody,
   checkAndIncrementGeminiUsage,
   classifyRTIAuthority,
 } from "../lib/gemini.js";
+import rateLimit from "express-rate-limit";
 import { generateShareCard } from "../lib/generateShareCard.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,6 +21,15 @@ const __dirname = path.dirname(__filename);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const router = express.Router();
+
+// AI edits: 15 per 15 min per IP (on top of the general API limiter)
+const editLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many AI edits. Please wait a few minutes." },
+});
 
 // Lazily load and cache the portal_authorities.json (scraped from rtionline.gov.in)
 let _authoritiesCache = null;
@@ -69,6 +80,38 @@ router.post("/file-rti/clarify", async (req, res) => {
   } catch (err) {
     console.error("Clarify error:", err);
     res.status(500).json({ error: "Failed to generate clarifying questions" });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/file-rti/edit-body
+// "Edit with AI": rewrites the Main Body per the citizen's instruction.
+// ---------------------------------------------------------------------------
+router.post("/file-rti/edit-body", editLimiter, async (req, res) => {
+  try {
+    const { body, instruction, language = "en" } = req.body;
+    if (!body || !body.trim() || body.length > 6000) {
+      return res.status(400).json({ error: "Invalid body" });
+    }
+    if (!instruction || instruction.trim().length < 3 || instruction.length > 600) {
+      return res.status(400).json({ error: "Instruction must be 3-600 characters" });
+    }
+
+    const quota = await checkAndIncrementGeminiUsage(supabase);
+    if (!quota.allowed) {
+      return res.status(200).json({
+        quota_exceeded: true,
+        message: language === "hi"
+          ? "आज का AI कोटा समाप्त हो गया। कल पुनः प्रयास करें।"
+          : "AI quota reached for today. Please try again tomorrow.",
+      });
+    }
+
+    const result = await editRTIBody(body, instruction.trim(), language === "hi" ? "hi" : "en");
+    res.json(result);
+  } catch (err) {
+    console.error("Edit body error:", err);
+    res.status(500).json({ error: "Failed to edit with AI" });
   }
 });
 

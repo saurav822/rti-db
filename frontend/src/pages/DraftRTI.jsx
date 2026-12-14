@@ -8,6 +8,7 @@ import { buildPortalPayload } from "../lib/portalPayload.js";
 import {
   getRTIClarifyingQuestions,
   generateRTIDraftAPI,
+  editRTIBodyAPI,
   saveRTIDraft,
   updateRTIDraft,
   getRTIDraftById,
@@ -165,6 +166,11 @@ export default function DraftRTI() {
   const [editedSubject, setEditedSubject] = useState("");
   const [editedInfoSought, setEditedInfoSought] = useState("");
   const [editedFullApp, setEditedFullApp] = useState("");
+  const [aiEditOpen, setAiEditOpen] = useState(false);
+  const [aiInstruction, setAiInstruction] = useState("");
+  const [aiEditing, setAiEditing] = useState(false);
+  const [aiEditMsg, setAiEditMsg] = useState(null); // { kind: "ok" | "err", text }
+  const [aiUndo, setAiUndo] = useState(null); // { info, fullApp } before last AI edit
   const [editedApplicant, setEditedApplicant] = useState("");
   const [savedDraftId, setSavedDraftId] = useState(existingId);
   const [applicant, setApplicant] = useState({ name: "", phone: "", email: "", gender: "", state: "", pincode: "", address: "" });
@@ -331,11 +337,70 @@ export default function DraftRTI() {
       setEditedSubject(result.subject || "");
       setEditedInfoSought(result.information_sought || "");
       setEditedFullApp(result.full_application || "");
+      setAiEditOpen(false);
+      setAiInstruction("");
+      setAiEditMsg(null);
+      setAiUndo(null);
       setDraftPhase("reviewing");
     } catch {
       setDraftError(t("file_error_draft"));
       setDraftPhase("asking");
     }
+  }
+
+  // "Edit with AI" — rewrites the Main Body, then mirrors the change into the
+  // Complete Application when its copy of the old body is still intact.
+  async function handleAiEdit() {
+    const instruction = aiInstruction.trim();
+    if (instruction.length < 3 || aiEditing) return;
+    setAiEditing(true);
+    setAiEditMsg(null);
+    try {
+      const result = await editRTIBodyAPI(editedInfoSought, instruction, draftLang);
+      if (result.quota_exceeded) {
+        setAiEditMsg({ kind: "err", text: result.message });
+        return;
+      }
+      if (!result.changed || result.information_sought.trim() === editedInfoSought.trim()) {
+        setAiEditMsg({ kind: "err", text: t("ai_edit_unchanged") });
+        return;
+      }
+      const oldBody = editedInfoSought.trim();
+      const newBody = result.information_sought.trim();
+      setAiUndo({ info: editedInfoSought, fullApp: editedFullApp });
+      let synced = false;
+      if (oldBody && editedFullApp.includes(oldBody)) {
+        setEditedFullApp(editedFullApp.replace(oldBody, () => newBody));
+        synced = true;
+      } else {
+        // Full application usually holds only the numbered list, not the opening sentence.
+        const idx = oldBody.indexOf("\n\n");
+        const nidx = newBody.indexOf("\n\n");
+        const oldList = idx >= 0 ? oldBody.slice(idx).trim() : "";
+        const newList = nidx >= 0 ? newBody.slice(nidx).trim() : "";
+        if (oldList && newList && editedFullApp.includes(oldList)) {
+          setEditedFullApp(editedFullApp.replace(oldList, () => newList));
+          synced = true;
+        }
+      }
+      setEditedInfoSought(result.information_sought);
+      setAiInstruction("");
+      setAiEditOpen(false);
+      setAiEditMsg({ kind: "ok", text: t("ai_edit_done") + " " + (synced ? t("ai_edit_synced") : t("ai_edit_not_synced")) });
+      track("ai_edit_used", { lang: draftLang, synced });
+    } catch {
+      setAiEditMsg({ kind: "err", text: t("ai_edit_error") });
+    } finally {
+      setAiEditing(false);
+    }
+  }
+
+  function undoAiEdit() {
+    if (!aiUndo) return;
+    setEditedInfoSought(aiUndo.info);
+    setEditedFullApp(aiUndo.fullApp);
+    setAiUndo(null);
+    setAiEditMsg(null);
   }
 
   // Applicant details are only required for Central Government filings,
@@ -634,6 +699,70 @@ export default function DraftRTI() {
 
   // ── Render ──────────────────────────────────────────────────────────────
 
+  // "Edit with AI" controls, shared by the draft preview and the final screen
+  const aiEditButton = (
+    <button
+      type="button"
+      onClick={() => setAiEditOpen((o) => !o)}
+      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-[var(--r-sm)] hindi-text"
+      style={{ background: "var(--accent-glass)", color: "var(--accent)", border: "1px solid var(--accent)" }}
+    >
+      <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5L13 3z" />
+      </svg>
+      {t("ai_edit_btn")}
+    </button>
+  );
+
+  const aiEditPanel = (
+    <>
+      {aiEditOpen && (
+        <div className="rounded-[var(--r-sm)] p-3 mb-3" style={{ background: "var(--accent-glass)", border: "1px solid var(--accent)" }}>
+          <p className="text-xs font-semibold mb-2 hindi-text" style={{ color: "var(--accent)" }}>{t("ai_edit_title")}</p>
+          <textarea
+            rows={2}
+            maxLength={600}
+            value={aiInstruction}
+            onChange={(e) => setAiInstruction(e.target.value)}
+            placeholder={t("ai_edit_placeholder")}
+            disabled={aiEditing}
+            className="input-field hindi-text text-sm w-full resize-y"
+          />
+          <div className="flex gap-2 mt-2">
+            <button
+              type="button"
+              onClick={handleAiEdit}
+              disabled={aiEditing || aiInstruction.trim().length < 3}
+              className="px-4 py-1.5 text-sm font-semibold rounded-[var(--r-sm)] hindi-text disabled:opacity-50"
+              style={{ background: "var(--accent)", color: "#fff" }}
+            >
+              {aiEditing ? t("ai_edit_working") : t("ai_edit_apply")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiEditOpen(false)}
+              disabled={aiEditing}
+              className="px-4 py-1.5 text-sm rounded-[var(--r-sm)] hindi-text"
+              style={{ color: "var(--ink-2)" }}
+            >
+              {t("ai_edit_cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+      {aiEditMsg && (
+        <p className="text-xs mb-2 hindi-text" style={{ color: aiEditMsg.kind === "ok" ? "var(--ink-2)" : "#b91c1c" }}>
+          {aiEditMsg.text}
+          {aiEditMsg.kind === "ok" && aiUndo && (
+            <button type="button" onClick={undoAiEdit} className="ml-2 underline font-semibold" style={{ color: "var(--accent)" }}>
+              {t("ai_edit_undo")}
+            </button>
+          )}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
 
@@ -817,11 +946,15 @@ export default function DraftRTI() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-2">
               <label className="section-label">{t("file_info_sought_label")}</label>
-              <span className="mono-text text-xs" style={{ color: "var(--ink-4)" }}>
-                {t("file_words", { n: countWords(editedInfoSought) })}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="mono-text text-xs" style={{ color: "var(--ink-4)" }}>
+                  {t("file_words", { n: countWords(editedInfoSought) })}
+                </span>
+                {aiEditButton}
+              </div>
             </div>
             <p className="text-xs hindi-text mb-2" style={{ color: "var(--ink-4)" }}>{t("file_draft_edit_hint")}</p>
+            {aiEditPanel}
             <textarea
               rows={12}
               value={editedInfoSought}
@@ -1133,8 +1266,12 @@ export default function DraftRTI() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-2">
               <label className="section-label">{t("file_info_sought_label")}</label>
-              <CopyBtn text={editedInfoSought} field="info_sought" copiedField={copiedField} onCopy={copyToClipboard} t={t} />
+              <div className="flex items-center gap-2">
+                {aiEditButton}
+                <CopyBtn text={editedInfoSought} field="info_sought" copiedField={copiedField} onCopy={copyToClipboard} t={t} />
+              </div>
             </div>
+            {aiEditPanel}
             <p className="text-xs hindi-text mb-3" style={{ color: "var(--ink-4)" }}>
               {lang === "hi" ? "पोर्टल के 'मुख्य भाग' या 'आवेदन विवरण' फ़ील्ड में पेस्ट करें" : "Paste into the portal's 'Body' or 'Application Details' field"}
             </p>
